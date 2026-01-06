@@ -8,7 +8,12 @@ the entire protobuf record, which is much faster for filtering records.
 
 from typing import Optional
 
-from generated import firestore_export_pb2
+try:
+    # Try absolute imports (when installed as package)
+    from firestore_backup_parser.generated import firestore_export_pb2
+except ImportError:
+    # Fall back to relative imports (when run as script)
+    from generated import firestore_export_pb2
 
 
 def extract_path(record_data: bytes) -> Optional[str]:

@@ -9,6 +9,7 @@ import struct
 import zlib
 
 # Debug flag: Set to True to enable verbose logging
+# This can be overridden by passing debug=True to parse_leveldb_log
 DEBUG = False
 
 # Constants from LevelDB log format
@@ -28,11 +29,12 @@ def crc32c(data):
     return zlib.crc32(data) & 0xFFFFFFFF
 
 
-def parse_leveldb_log(file_path):
+def parse_leveldb_log(file_path, debug=None):
     """Parse LevelDB log format and extract records.
 
     Args:
         file_path: Path to the LevelDB log file
+        debug: Optional debug flag to override global DEBUG setting
 
     Yields:
         Records, each containing:
@@ -44,7 +46,8 @@ def parse_leveldb_log(file_path):
         - checksum: Checksum from file
         - calculated_checksum: Calculated checksum
     """
-    if DEBUG:
+    debug_mode = debug if debug is not None else DEBUG
+    if debug_mode:
         print(f"\n{'=' * 80}")
         print("STEP 1: Parsing LevelDB Log Format")
         print(f"{'=' * 80}")
@@ -54,7 +57,7 @@ def parse_leveldb_log(file_path):
         data = f.read()
 
     file_size = len(data)
-    if DEBUG:
+    if debug_mode:
         print(f"File size: {file_size} bytes ({file_size / 1024:.2f} KB)")
 
     position = 0
@@ -66,7 +69,7 @@ def parse_leveldb_log(file_path):
         block_end = min(block_start + BLOCK_SIZE, file_size)
         block_remaining = block_end - position
 
-        if DEBUG:
+        if debug_mode:
             print(f"\n--- Block {block_number} ---")
             print(f"  Position: {position} (0x{position:x})")
             print(f"  Block start: {block_start}, Block end: {block_end}")
@@ -74,7 +77,7 @@ def parse_leveldb_log(file_path):
 
         # Check if we're in the last 6 bytes of a block (trailer)
         if block_remaining <= 6:
-            if DEBUG:
+            if debug_mode:
                 print(f"  -> Trailer area (last {block_remaining} bytes), skipping")
             # Skip trailer (should be zeros)
             position = block_end
@@ -83,12 +86,11 @@ def parse_leveldb_log(file_path):
 
         # Try to read a record
         if position + 7 > file_size:  # Need at least 7 bytes for header
-            if DEBUG:
+            if debug_mode:
                 print("  -> Not enough bytes for record header, stopping")
             break
 
         # Read record header
-        header_start = position
         checksum_bytes = data[position : position + 4]
         length_bytes = data[position + 4 : position + 6]
         type_byte = data[position + 6]
@@ -97,7 +99,7 @@ def parse_leveldb_log(file_path):
         length = struct.unpack("<H", length_bytes)[0]  # uint16 little-endian
         record_type = type_byte
 
-        if DEBUG:
+        if debug_mode:
             print(f"  Record header at position {position}:")
             print(f"    Checksum: 0x{checksum:08x} ({checksum})")
             print(f"    Length: {length} bytes")
@@ -107,8 +109,8 @@ def parse_leveldb_log(file_path):
 
         # Validate record type
         if record_type not in RECORD_TYPES:
-            if DEBUG:
-                print(f"  -> Invalid record type, skipping to next block")
+            if debug_mode:
+                print("  -> Invalid record type, skipping to next block")
             position = block_end
             block_number += 1
             continue
@@ -116,7 +118,7 @@ def parse_leveldb_log(file_path):
         # Check if record fits in remaining block
         record_size = 7 + length  # header (7 bytes) + data
         if position + record_size > block_end:
-            if DEBUG:
+            if debug_mode:
                 print(
                     f"  -> Record doesn't fit in block (needs {record_size}, has {block_remaining})"
                 )
@@ -132,18 +134,18 @@ def parse_leveldb_log(file_path):
         header_for_checksum = struct.pack("<H", length) + struct.pack("B", record_type)
         calculated_checksum = crc32c(header_for_checksum + record_data)
 
-        if DEBUG:
+        if debug_mode:
             print(f"    Data length: {len(record_data)} bytes")
             print(f"    Calculated checksum: 0x{calculated_checksum:08x}")
         if calculated_checksum != checksum:
-            if DEBUG:
+            if debug_mode:
                 print("    WARNING: Checksum mismatch!")
         else:
-            if DEBUG:
+            if debug_mode:
                 print("    Checksum OK")
 
         # Show first bytes of data
-        if DEBUG:
+        if debug_mode:
             preview = record_data[: min(50, len(record_data))]
             print(f"    Data preview (hex): {preview.hex()}")
             print(f"    Data preview (ascii): {repr(preview[:30])}")
@@ -153,7 +155,7 @@ def parse_leveldb_log(file_path):
 
         # Handle multi-part records
         if record_type == 2:  # FIRST
-            if DEBUG:
+            if debug_mode:
                 print("    -> This is a FIRST record, will continue reading...")
             # Continue reading MIDDLE and LAST records
             full_data = record_data
@@ -183,7 +185,7 @@ def parse_leveldb_log(file_path):
                 next_data = data[position + 7 : position + 7 + next_length]
                 full_data += next_data
 
-                if DEBUG:
+                if debug_mode:
                     print(
                         f"    -> Read {RECORD_TYPES[next_type]} record: {next_length} bytes"
                     )
@@ -194,7 +196,7 @@ def parse_leveldb_log(file_path):
                     # Update record data with full data
                     record_data = full_data
                     length = len(full_data)
-                    if DEBUG:
+                    if debug_mode:
                         print(
                             f"    -> Complete multi-part record: {len(full_data)} bytes total"
                         )
@@ -215,7 +217,7 @@ def parse_leveldb_log(file_path):
         if position >= block_end:
             block_number += 1
 
-    if DEBUG:
+    if debug_mode:
         print(f"\n{'=' * 80}")
         print("Parsing complete!")
         print(f"{'=' * 80}\n")

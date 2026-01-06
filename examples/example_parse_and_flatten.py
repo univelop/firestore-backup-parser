@@ -1,31 +1,36 @@
 #!/usr/bin/env python3
+"""
+Example script to parse Firestore backup records and flatten them to JSON.
+
+This is a development/example script. For production use, use the main CLI tool:
+    firestore-backup-parser <backup_folder> <path_prefix>
+"""
 
 import json
 from pathlib import Path
 
-from flatten_logic import process_record
-from leveldb_parser import parse_leveldb_log
-from path_extractor import path_matches_prefix
+import sys
+from pathlib import Path
 
-"""
-Script to parse Firestore backup records and flatten them to JSON.
-1. Uses leveldb_parser to extract records
-2. Parses using protobuf
-3. Converts to JSON
-4. Flattens the JSON structure
-"""
+# Add parent directory to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Debug flag: Set to True to save binary protobuf data to output directory
-SAVE_BINARY_PROTOBUF = True
+from firestore_backup_parser.flatten_logic import process_record
+from firestore_backup_parser.leveldb_parser import parse_leveldb_log
+from firestore_backup_parser.path_extractor import path_matches_prefix
+
+# Configuration: Set to True to save binary protobuf data to output directory
+SAVE_BINARY_PROTOBUF = False
 
 
 def main():
     """Main function to process example files."""
     script_dir = Path(__file__).parent.resolve()
-    examples_dir = script_dir
+    project_root = script_dir.parent
 
+    # Example: Update these paths to point to your actual backup files
     example_files = {
-        "test": examples_dir / "output-1678",
+        "test": project_root / "path" / "to" / "your" / "backup" / "output-1678",
     }
 
     results = {}
@@ -42,7 +47,7 @@ def main():
         # Parse LevelDB log format
         records = parse_leveldb_log(file_path)
 
-        # Match record with specific path
+        # Match record with specific path (update this to match your data)
         target_path = "collection1/doc1/subcollection1/doc2"
         selected_record = None
         for record in records:
@@ -51,7 +56,8 @@ def main():
                 break
 
         if not selected_record:
-            print(f"No record found with path {target_path} in {file_path.name}")
+            print(f"No record found with path '{target_path}' in {file_path.name}")
+            print(f"Available records: {len(list(records))} total")
             continue
 
         print(

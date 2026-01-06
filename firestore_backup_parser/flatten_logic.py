@@ -6,9 +6,16 @@ Converts protobuf messages to flat JSON structures.
 """
 
 from datetime import datetime, timezone
-from google.protobuf import json_format
-from generated import firestore_export_pb2
 from typing import Optional
+
+from google.protobuf import json_format
+
+try:
+    # Try absolute imports (when installed as package)
+    from firestore_backup_parser.generated import firestore_export_pb2
+except ImportError:
+    # Fall back to relative imports (when run as script)
+    from generated import firestore_export_pb2
 
 
 def parse_timestamp_from_int(timestamp_int) -> datetime:

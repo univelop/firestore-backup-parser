@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firestore-backup-parser"
+version = "0.1.0"
+description = "A Python CLI tool to parse and flatten Firestore backup records from LevelDB log files"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [
+    { name = "Jannis Rosenbaum", email = "jannis.rosenbaum@univelop.de" },
+]
+keywords = ["firestore", "backup", "parser", "leveldb", "protobuf"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = ["protobuf>=4.21.0", "tqdm>=4.65.0"]
+
+[project.scripts]
+firestore-backup-parser = "firestore_backup_parser.parse_backup:main"
+
+[project.urls]
+Homepage = "https://github.com/yourusername/firestore-backup-parser"
+Repository = "https://github.com/yourusername/firestore-backup-parser"
+Issues = "https://github.com/yourusername/firestore-backup-parser/issues"
+
+[tool.setuptools]
+packages = { find = {} }
+
+[tool.setuptools.package-data]
+"*" = ["*.proto"]

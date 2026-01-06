@@ -14,14 +14,22 @@ import argparse
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Dict, List, TextIO
 
 from tqdm import tqdm  # type: ignore
 
-from leveldb_parser import parse_leveldb_log
-from path_extractor import path_matches_prefix
-from flatten_logic import process_record  # type: ignore
+try:
+    # Try absolute imports (when installed as package)
+    from firestore_backup_parser.leveldb_parser import parse_leveldb_log
+    from firestore_backup_parser.path_extractor import path_matches_prefix
+    from firestore_backup_parser.flatten_logic import process_record  # type: ignore
+except ImportError:
+    # Fall back to relative imports (when run as script)
+    from leveldb_parser import parse_leveldb_log
+    from path_extractor import path_matches_prefix
+    from flatten_logic import process_record  # type: ignore
 
 
 def find_leveldb_log_files(backup_folder: Path) -> List[Path]:
@@ -204,14 +212,19 @@ def main():
 
     args = parser.parse_args()
 
-    backup_folder = Path(args.backup_folder).resolve()
+    try:
+        backup_folder = Path(args.backup_folder).resolve()
+    except Exception as e:
+        print(f"Error: Invalid backup folder path: {e}")
+        return 1
+
     if not backup_folder.exists():
         print(f"Error: Backup folder does not exist: {backup_folder}")
-        return
+        return 1
 
     if not backup_folder.is_dir():
         print(f"Error: Backup folder is not a directory: {backup_folder}")
-        return
+        return 1
 
     if args.output:
         output_dir = Path(args.output).resolve()
@@ -238,19 +251,34 @@ def main():
 
         if response not in ["y", "yes"]:
             print("Aborted. Output directory will not be cleared.")
-            return
+            return 1
 
         # Clear the output directory
         print(f"Clearing output directory: {output_dir}")
-        for item in output_dir.iterdir():
-            if item.is_file():
-                item.unlink()
-            elif item.is_dir():
-                shutil.rmtree(item)
-        print("Output directory cleared.\n")
+        try:
+            for item in output_dir.iterdir():
+                if item.is_file():
+                    item.unlink()
+                elif item.is_dir():
+                    shutil.rmtree(item)
+            print("Output directory cleared.\n")
+        except Exception as e:
+            print(f"Error: Failed to clear output directory: {e}")
+            return 1
 
-    process_backup(backup_folder, args.path_prefix, output_dir)
+    try:
+        process_backup(backup_folder, args.path_prefix, output_dir)
+        return 0
+    except KeyboardInterrupt:
+        print("\n\nOperation cancelled by user.")
+        return 130
+    except Exception as e:
+        print(f"\nError: An unexpected error occurred: {e}")
+        import traceback
+
+        traceback.print_exc()
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

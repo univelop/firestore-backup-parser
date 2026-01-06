@@ -252,3 +252,17 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/python,visualstudiocode,macos,windows
+
+### Project Specific ###
+# Output directories
+output/
+examples/output/
+*.jsonl
+
+# Backup files (if any)
+*.backup
+*.bak
+
+# Test data
+test_data/
+*.test
