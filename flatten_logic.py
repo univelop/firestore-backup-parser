@@ -120,25 +120,46 @@ def flatten_value(value_obj, kind: Optional[int] = None):
                     key = entry.get("key", "")
                     if key:
                         entry_kind = entry.get("kind")
-                        # Handle empty values (for arrays with kind=24)
+                        entry_flags = entry.get("flags", 0)
+
+                        # Flatten the value
                         if "value" in entry:
-                            result[key] = flatten_value_from_dict(
+                            flattened_value = flatten_value_from_dict(
                                 entry["value"], entry_kind
                             )
                         elif entry_kind == 24:
                             # Empty array
-                            result[key] = []
+                            flattened_value = []
+                        else:
+                            continue
+
+                        # If flags=1, wrap in array (indicates array type)
+                        if entry_flags == 1:
+                            flattened_value = [flattened_value]
+
+                        # Check for duplicate keys - error if no flags=1
+                        if key in result:
+                            if entry_flags != 1:
+                                raise ValueError(
+                                    f"Duplicate key '{key}' in MapContainer without flags=1. "
+                                    f"Keys must be unique unless flags=1 is set to indicate an array."
+                                )
+                            # If flags=1, extend the existing array
+                            if not isinstance(result[key], list):
+                                raise ValueError(
+                                    f"Key '{key}' in MapContainer already exists as non-array value, "
+                                    f"but duplicate entry has flags=1. Inconsistent state."
+                                )
+                            # Extend the array with the new value(s)
+                            if isinstance(flattened_value, list):
+                                result[key].extend(flattened_value)
+                            else:
+                                result[key].append(flattened_value)
+                        else:
+                            result[key] = flattened_value
                 return result
-            except Exception:
-                # If that fails, try ExportRecord (nested document)
-                try:
-                    nested_record = firestore_export_pb2.ExportRecord()
-                    nested_record.ParseFromString(value_obj.bytes_or_string_or_embedded)
-                    # Convert to JSON and then flatten
-                    nested_json = json_format.MessageToDict(nested_record)
-                    return flatten_fields(nested_json.get("fields", []))
-                except Exception as e:
-                    raise ValueError(f"Failed to parse nested protobuf (kind=19): {e}")
+            except Exception as e:
+                raise ValueError(f"Failed to parse nested protobuf (kind=19): {e}")
         else:
             raise ValueError(
                 "Expected bytes_or_string_or_embedded for nested protobuf (kind=19)"
@@ -243,14 +264,43 @@ def flatten_value_from_dict(value_dict: dict, kind: int = None):
                     key = entry.get("key", "")
                     if key:
                         entry_kind = entry.get("kind")
-                        # Handle empty values (for arrays with kind=24)
+                        entry_flags = entry.get("flags", 0)
+
+                        # Flatten the value
                         if "value" in entry:
-                            result[key] = flatten_value_from_dict(
+                            flattened_value = flatten_value_from_dict(
                                 entry["value"], entry_kind
                             )
                         elif entry_kind == 24:
                             # Empty array
-                            result[key] = []
+                            flattened_value = []
+                        else:
+                            continue
+
+                        # If flags=1, wrap in array (indicates array type)
+                        if entry_flags == 1:
+                            flattened_value = [flattened_value]
+
+                        # Check for duplicate keys - error if no flags=1
+                        if key in result:
+                            if entry_flags != 1:
+                                raise ValueError(
+                                    f"Duplicate key '{key}' in MapContainer without flags=1. "
+                                    f"Keys must be unique unless flags=1 is set to indicate an array."
+                                )
+                            # If flags=1, extend the existing array
+                            if not isinstance(result[key], list):
+                                raise ValueError(
+                                    f"Key '{key}' in MapContainer already exists as non-array value, "
+                                    f"but duplicate entry has flags=1. Inconsistent state."
+                                )
+                            # Extend the array with the new value(s)
+                            if isinstance(flattened_value, list):
+                                result[key].extend(flattened_value)
+                            else:
+                                result[key].append(flattened_value)
+                        else:
+                            result[key] = flattened_value
                 return result
             except Exception:
                 # If that fails, try ExportRecord (nested document)
@@ -335,7 +385,10 @@ def flatten_fields(fields):
 
     Returns:
         Flat dictionary with field keys as top-level keys.
-        When multiple fields have the same key, they are collected into an array.
+        When flags=1, the value is wrapped in an array, and duplicate keys with flags=1 extend the array.
+
+    Raises:
+        ValueError: If a duplicate key is found without flags=1 set.
     """
     result = {}
 
@@ -344,16 +397,34 @@ def flatten_fields(fields):
         if hasattr(field, "key"):  # Protobuf object
             key = field.key
             kind = field.kind if field.HasField("kind") else None
+            flags = field.flags if field.HasField("flags") else 0
             value_obj = field.value
 
             if key:
                 try:
                     flattened_value = flatten_value(value_obj, kind)
-                    # If key already exists, convert to array
+                    # If flags=1, wrap in array (indicates array type)
+                    if flags == 1:
+                        flattened_value = [flattened_value]
+
+                    # Check for duplicate keys - error if no flags=1
                     if key in result:
+                        if flags != 1:
+                            raise ValueError(
+                                f"Duplicate key '{key}' found without flags=1. "
+                                f"Keys must be unique unless flags=1 is set to indicate an array."
+                            )
+                        # If flags=1, extend the existing array
                         if not isinstance(result[key], list):
-                            result[key] = [result[key]]
-                        result[key].append(flattened_value)
+                            raise ValueError(
+                                f"Key '{key}' already exists as non-array value, "
+                                f"but duplicate entry has flags=1. Inconsistent state."
+                            )
+                        # Extend the array with the new value(s)
+                        if isinstance(flattened_value, list):
+                            result[key].extend(flattened_value)
+                        else:
+                            result[key].append(flattened_value)
                     else:
                         result[key] = flattened_value
                 except ValueError as e:
@@ -367,16 +438,34 @@ def flatten_fields(fields):
         else:  # JSON dict
             key = field.get("key", "")
             kind = field.get("kind")
+            flags = field.get("flags", 0)
             value = field.get("value", {})
 
             if key:
                 try:
                     flattened_value = flatten_value_from_dict(value, kind)
-                    # If key already exists, convert to array
+                    # If flags=1, wrap in array (indicates array type)
+                    if flags == 1:
+                        flattened_value = [flattened_value]
+
+                    # Check for duplicate keys - error if no flags=1
                     if key in result:
+                        if flags != 1:
+                            raise ValueError(
+                                f"Duplicate key '{key}' found without flags=1. "
+                                f"Keys must be unique unless flags=1 is set to indicate an array."
+                            )
+                        # If flags=1, extend the existing array
                         if not isinstance(result[key], list):
-                            result[key] = [result[key]]
-                        result[key].append(flattened_value)
+                            raise ValueError(
+                                f"Key '{key}' already exists as non-array value, "
+                                f"but duplicate entry has flags=1. Inconsistent state."
+                            )
+                        # Extend the array with the new value(s)
+                        if isinstance(flattened_value, list):
+                            result[key].extend(flattened_value)
+                        else:
+                            result[key].append(flattened_value)
                     else:
                         result[key] = flattened_value
                 except ValueError as e:
