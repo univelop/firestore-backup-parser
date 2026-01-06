@@ -12,11 +12,15 @@ Given a backup folder and a path prefix, this script:
 
 import argparse
 import json
+import re
+import shutil
 from pathlib import Path
 from typing import Dict, List, TextIO
 
+from tqdm import tqdm  # type: ignore
+
 from leveldb_parser import parse_leveldb_log
-from path_extractor import path_matches_prefix, extract_path
+from path_extractor import path_matches_prefix
 from flatten_logic import process_record  # type: ignore
 
 
@@ -38,9 +42,6 @@ def find_leveldb_log_files(backup_folder: Path) -> List[Path]:
     # They might be in subdirectories or have no extension
     for file_path in backup_folder.rglob("*"):
         if file_path.is_file():
-            # Skip common non-log files
-            if file_path.suffix in [".json", ".txt", ".md", ".py", ".proto"]:
-                continue
             # Skip hidden files
             if file_path.name.startswith("."):
                 continue
@@ -51,21 +52,22 @@ def find_leveldb_log_files(backup_folder: Path) -> List[Path]:
     return sorted(log_files)
 
 
-def extract_kind_from_path(path: str) -> str:
-    """Extract the "kind" (first collection) from a Firestore path.
+def extract_kind_from_file_path(file_path: Path) -> str:
+    """Extract the "kind" from a file path containing "kind_[KIND]".
 
     Args:
-        path: Firestore document path (e.g., "workspaces/dM4l.../records/u1by...")
+        file_path: Path to the log file (e.g., "all_namespaces/kind_workspaces/output-1185")
 
     Returns:
-        The first collection name (e.g., "workspaces") or "unknown" if not found
+        The kind name (e.g., "workspaces") or "unknown" if not found
     """
-    if not path:
-        return "unknown"
+    path_str = str(file_path)
 
-    segments = path.strip("/").split("/")
-    if segments:
-        return segments[0]
+    # Match "kind_" followed by the kind name (until next "/" or end of string)
+    match = re.search(r"kind_([^/]+)", path_str)
+    if match:
+        return match.group(1)
+
     return "unknown"
 
 
@@ -97,21 +99,23 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
     matching_records = 0
 
     try:
-        # Process each log file
-        for log_file in log_files:
-            print(f"\nProcessing: {log_file.relative_to(backup_folder)}")
+        # Process each log file with progress bar
+        for log_file in tqdm(log_files, desc="Processing files", unit="file"):
+            # Extract kind from file path
+            kind = extract_kind_from_file_path(log_file)
+
+            if kind == "unknown":
+                # Skip files where we can't determine the kind
+                print(
+                    f"Skipping file (unknown kind): {log_file.relative_to(backup_folder)}"
+                )
+                continue
 
             try:
                 # Parse LevelDB log format - iterate directly over generator
                 # Don't convert to list to avoid loading all records into memory
-                record_count_in_file = 0
-
-                # Process each record from the generator
-                # Note: leveldb_parser reconstructs multi-part records (FIRST/MIDDLE/LAST)
-                # so we can process all record types, but prioritize FULL records
                 for record in parse_leveldb_log(log_file):
                     total_records += 1
-                    record_count_in_file += 1
 
                     # Skip MIDDLE and LAST records (they're part of multi-part records
                     # that have already been reconstructed and yielded as FIRST)
@@ -126,14 +130,6 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
 
                     matching_records += 1
 
-                    # Extract path to determine kind
-                    path = extract_path(record_data)
-                    if path is None:
-                        print("  Warning: Could not extract path from matching record")
-                        continue
-
-                    kind = extract_kind_from_path(path)
-
                     # Process the record to get flattened JSON
                     try:
                         _, flattened_json = process_record(record_data)
@@ -143,7 +139,6 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
                             output_file = output_dir / f"{kind}.jsonl"
                             open_files[kind] = open(output_file, "w", encoding="utf-8")
                             record_counts[kind] = 0
-                            print(f"  Opened {output_file} for kind '{kind}'")
 
                         # Write immediately to JSONL file
                         json_line = json.dumps(
@@ -153,25 +148,23 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
                         record_counts[kind] += 1
 
                     except Exception as e:
-                        print(f"  Error processing record with path '{path}': {e}")
+                        # Skip records that fail to process
+                        print(
+                            f"Error processing record in {log_file.relative_to(backup_folder)}: {e}"
+                        )
                         continue
 
-                if record_count_in_file > 0:
-                    print(f"  Processed {record_count_in_file} record(s) from file")
-
             except Exception as e:
-                print(f"  Error processing file {log_file.name}: {e}")
-                import traceback
-
-                traceback.print_exc()
+                # Skip files that fail to process
+                print(
+                    f"Error processing file {log_file.relative_to(backup_folder)}: {e}"
+                )
                 continue
 
     finally:
         # Close all open files
         for kind, file_handle in open_files.items():
             file_handle.close()
-            output_file = output_dir / f"{kind}.jsonl"
-            print(f"  Closed {output_file} ({record_counts[kind]} record(s) written)")
 
     print(f"\n{'=' * 80}")
     print("Summary:")
@@ -229,6 +222,32 @@ def main():
     print(f"Path prefix: {args.path_prefix}")
     print(f"Output directory: {output_dir}")
     print()
+
+    # Check if output directory exists and has files
+    if output_dir.exists() and any(output_dir.iterdir()):
+        print(
+            f"Warning: Output directory '{output_dir}' already exists and contains files."
+        )
+        response = (
+            input(
+                "Do you want to clear (delete everything in) the output folder? [y/N]: "
+            )
+            .strip()
+            .lower()
+        )
+
+        if response not in ["y", "yes"]:
+            print("Aborted. Output directory will not be cleared.")
+            return
+
+        # Clear the output directory
+        print(f"Clearing output directory: {output_dir}")
+        for item in output_dir.iterdir():
+            if item.is_file():
+                item.unlink()
+            elif item.is_dir():
+                shutil.rmtree(item)
+        print("Output directory cleared.\n")
 
     process_backup(backup_folder, args.path_prefix, output_dir)
 
