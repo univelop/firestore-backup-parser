@@ -6,7 +6,7 @@ Given a backup folder and a path prefix, this script:
 1. Finds all LevelDB log files in the backup folder
 2. Parses records from each file
 3. Filters records that match the given path prefix
-4. Groups records by "kind" (first collection in path, e.g., "workspaces", "records")
+4. Groups records by "kind" (first collection in path, e.g., "collection1", "collection2")
 5. Creates one JSONL file per kind (only if there are matching documents)
 """
 
@@ -56,10 +56,10 @@ def extract_kind_from_file_path(file_path: Path) -> str:
     """Extract the "kind" from a file path containing "kind_[KIND]".
 
     Args:
-        file_path: Path to the log file (e.g., "all_namespaces/kind_workspaces/output-1185")
+        file_path: Path to the log file (e.g., "all_namespaces/kind_collection1/output-1234")
 
     Returns:
-        The kind name (e.g., "workspaces") or "unknown" if not found
+        The kind name (e.g., "collection1") or "unknown" if not found
     """
     path_str = str(file_path)
 
@@ -76,7 +76,7 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
 
     Args:
         backup_folder: Path to the backup folder
-        path_prefix: Path prefix to filter records (e.g., "workspaces" or "workspaces/dM4l...")
+        path_prefix: Path prefix to filter records (e.g., "collection1" or "collection1/doc1")
         output_dir: Directory to write JSONL files
     """
     # Find all LevelDB log files
@@ -192,7 +192,7 @@ def main():
     parser.add_argument(
         "path_prefix",
         type=str,
-        help="Path prefix to filter records (e.g., 'workspaces' or 'workspaces/dM4l...')",
+        help="Path prefix to filter records (e.g., 'collection1' or 'collection1/doc1')",
     )
     parser.add_argument(
         "-o",

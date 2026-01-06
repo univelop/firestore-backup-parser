@@ -21,7 +21,7 @@ def extract_path(record_data: bytes) -> Optional[str]:
         record_data: Raw bytes from a LevelDB record containing an ExportRecord
 
     Returns:
-        The full document path as a string (e.g., "workspaces/dM4l.../records/u1by...")
+        The full document path as a string (e.g., "collection1/doc1/subcollection1/doc2")
         Returns None if no path is found or if parsing fails.
     """
     try:
@@ -68,7 +68,7 @@ def path_matches_prefix(record_data: bytes, prefix: str) -> bool:
 
     Args:
         record_data: Raw bytes from a LevelDB record containing an ExportRecord
-        prefix: The path prefix to match (e.g., "workspaces" or "workspaces/dM4l...")
+        prefix: The path prefix to match (e.g., "collection1" or "collection1/doc1")
 
     Returns:
         True if the record's path starts with the given prefix, False otherwise.

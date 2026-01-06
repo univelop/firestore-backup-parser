@@ -2,9 +2,9 @@ syntax = "proto2";
 
 package firestore.export.re;
 
-// This top-level message matches your "root:" tree shape:
+// This top-level message matches the "root:" tree shape:
 // - field 13: a key / path-ish message (database id + path segments)
-// - field 15: repeated field entries (your "specId", "createdAt", "brickValues", ...)
+// - field 15: repeated field entries (field names and values)
 // - field 16: another key / path-ish message (often present at end)
 message ExportRecord {
   optional DocumentKey doc_key = 13;
@@ -12,29 +12,30 @@ message ExportRecord {
   optional DocumentKey trailing_key = 16;
 }
 
-// Matches:
+// Structure:
 // 13 <chunk> = message:
-//   13 <chunk> = "e~frodo-2020"
+//   13 <chunk> = database_id (string)
 //   14 <chunk> = message:
-//     1 <message> = group (end 1) message: 2 "workspaces" 4 "dM4l..."
-//     1 <message> = group (end 1) message: 2 "recordSpecs" 4 "Tsbp..."
-//     1 <message> = group (end 1) message: 2 "records" 4 "u1by..."
+//     1 <message> = group (end 1) message: 2 collection_id 4 document_id
+//     1 <message> = group (end 1) message: 2 collection_id 4 document_id
+//     ... (repeated path segments)
 message DocumentKey {
-  // In your sample this is "e~frodo-2020"
+  // Database identifier (e.g., "e~<database-name>")
   optional string database_id = 13;
 
   optional Path path = 14;
 }
 
 // One "field entry" corresponds to each of those repeated "15 <chunk> = message:" blocks.
-// Example:
+// Structure:
 // 15 <chunk> = message:
-//   1 <varint> = 7          // sometimes present (7, 19, ...)
-//   3 <chunk> = "createdAt" // sometimes a string, sometimes shown as "message:"
-//   4 <varint> = 0
+//   1 <varint> = kind       // sometimes present (7 = timestamp, 19 = nested protobuf, 24 = array, or absent)
+//   3 <chunk> = key         // field name (string)
+//   4 <varint> = flags      // flags: 0 = normal field, 1 = array type
 //   5 <chunk> = message:    // the actual value
 message FieldEntry {
-  // Observed values: 7, 19, or absent. Likely a kind / flags / field-type group.
+  // Observed values: 7 (timestamp), 19 (nested protobuf), 24 (array), or absent.
+  // When absent, the value type is inferred from the Value message fields.
   optional uint32 kind = 1;
 
   // IMPORTANT:
@@ -43,57 +44,63 @@ message FieldEntry {
   // Modeling it as bytes is the only schema-safe choice.
   optional string key = 3;
 
-  // Observed frequently as 0
+  // Observed values: 0 (normal field) or 1 (array type).
+  // When flags=1, duplicate keys with the same name extend an array.
   optional uint32 flags = 4;
 
   // The actual value payload
   optional Value value = 5;
 
-  // You had one entry where field 3 was "message:" and contained "12 <32bit> = 0x6449766E".
+  // Some entries have field 12 containing a fixed32 value.
   // We keep that here so the decode doesn't drop it.
   optional fixed32 unknown_fixed32_12 = 12;
 }
 
-// Value observed patterns in your dump:
-// - integers are in field #1 (varint)
+// Value observed patterns:
+// - integers are in field #1 (varint) - also used for timestamps when kind=7
 // - booleans are in field #2 (varint 0/1)
-// - strings are often in field #3 (length-delimited)
+// - strings are often in field #3 (length-delimited) - when kind is None/absent
 // - doubles/floats are in field #4 (64-bit fixed)
-// - BUT field #3 can also contain an embedded "map/struct container" (also length-delimited)
+// - BUT field #3 can also contain an embedded message (MapContainer or ExportRecord) when kind=19
 // So we store the ambiguous one as bytes and provide a separate message for the container shape.
 message Value {
   optional int64 int_value = 1;
   optional bool   bool_value = 2;
 
-  // Ambiguous: can be UTF-8 string OR embedded message bytes (map/struct container).
+  // Ambiguous: can be UTF-8 string (when kind is None) OR embedded message bytes
+  // (MapContainer or ExportRecord when kind=19). Decode as UTF-8 first,
+  // then fall back to parsing as protobuf messages if UTF-8 decoding fails.
   optional bytes  bytes_or_string_or_embedded = 3;
 
   // Double/float values (64-bit fixed)
   optional double double_value = 4;
 
   // This sometimes appears as an explicit nested message in dumps of similar formats.
-  // In YOUR specific snippet, the map container seems to be stored inside field #3 as bytes,
+  // The map container may be stored inside field #3 as bytes,
   // but we include this to allow both styles without breaking decode.
   optional MapContainer map_container = 5;
 }
 
-// This models the inner shape you see under brickValues:
+// This models the inner shape of map/struct containers:
 //
 // 5 <chunk> = message:
 //   3 <chunk> = message:
 //     13 <chunk> = message(13 empty, 14 empty)
-//     15 <chunk> = message: 3 "0i06e3em" 4 0 5 message: 3 "Piotr ..."
-//     15 <chunk> = message: 3 "pl06l84c" 4 0 5 message: 3 "00221"
+//     15 <chunk> = message: 3 key 4 flags 5 value
+//     15 <chunk> = message: 3 key 4 flags 5 value
+//     ... (repeated entries)
 //     16 <chunk> = empty chunk
 //
-// NOTE: In your sample, this container sits inside Value field #3 as bytes.
-// If you want to parse it, you parse Value.bytes_or_string_or_embedded as MapContainer.
+// NOTE: This container typically sits inside Value field #3 as bytes.
+// To parse it, parse Value.bytes_or_string_or_embedded as MapContainer.
 message MapContainer {
   // Observed: 13 <chunk> = message(13 empty, 14 empty)
   optional MapHeader header = 13;
 
   // Observed: repeated entries look *exactly like* FieldEntry (key/flags/value)
-  // Field 14 also contains FieldEntry objects in some cases (e.g., arrays with kind=24)
+  // Both field 14 and field 15 contain FieldEntry objects.
+  // Field 14 is used in some cases (e.g., arrays with kind=24).
+  // Both fields should be processed together when parsing entries.
   repeated FieldEntry entry_14 = 14;
   repeated FieldEntry entry = 15;
 

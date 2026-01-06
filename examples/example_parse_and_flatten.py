@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+
+import json
+from pathlib import Path
+
+from flatten_logic import process_record
+from leveldb_parser import parse_leveldb_log
+from path_extractor import path_matches_prefix
+
 """
 Script to parse Firestore backup records and flatten them to JSON.
 1. Uses leveldb_parser to extract records
@@ -10,23 +18,14 @@ Script to parse Firestore backup records and flatten them to JSON.
 # Debug flag: Set to True to save binary protobuf data to output directory
 SAVE_BINARY_PROTOBUF = True
 
-import json
-from pathlib import Path
-
-from leveldb_parser import parse_leveldb_log
-from flatten_logic import process_record
-from path_extractor import extract_path, path_matches_prefix
-
 
 def main():
     """Main function to process example files."""
     script_dir = Path(__file__).parent.resolve()
-    examples_dir = script_dir / "examples"
+    examples_dir = script_dir
 
     example_files = {
-        "tile": examples_dir / "tile-output-1678",
-        # "workspace": examples_dir / "workspace-output-1185",
-        # "record": examples_dir / "record-row-output-2890",
+        "test": examples_dir / "output-1678",
     }
 
     results = {}
@@ -44,7 +43,7 @@ def main():
         records = parse_leveldb_log(file_path)
 
         # Match record with specific path
-        target_path = "workspaces/NwgGmPRsquvcXyMq2GUM/tiles/jqarno3rguysbk7tdote"
+        target_path = "collection1/doc1/subcollection1/doc2"
         selected_record = None
         for record in records:
             if path_matches_prefix(record["data"], target_path):
