@@ -112,3 +112,9 @@ message Path {
     optional string document_id   = 4;
   }
 }
+
+// Minimal message for efficient path extraction only
+// Only includes the doc_key field to avoid parsing the full ExportRecord
+message PathOnlyRecord {
+  optional DocumentKey doc_key = 13;
+}
