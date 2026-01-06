@@ -15,6 +15,7 @@ from pathlib import Path
 
 from leveldb_parser import parse_leveldb_log
 from flatten_logic import process_record
+from path_extractor import extract_path, path_matches_prefix
 
 
 def main():
@@ -23,9 +24,9 @@ def main():
     examples_dir = script_dir / "examples"
 
     example_files = {
-        "tile": examples_dir / "tile-output-1460",
-        "workspace": examples_dir / "workspace-output-1185",
-        "record": examples_dir / "record-row-output-2890",
+        "tile": examples_dir / "tile-output-1678",
+        # "workspace": examples_dir / "workspace-output-1185",
+        # "record": examples_dir / "record-row-output-2890",
     }
 
     results = {}
@@ -42,23 +43,17 @@ def main():
         # Parse LevelDB log format
         records = parse_leveldb_log(file_path)
 
-        # Get the first FULL record (or first record if no FULL)
+        # Match record with specific path
+        target_path = "workspaces/NwgGmPRsquvcXyMq2GUM/tiles/jqarno3rguysbk7tdote"
         selected_record = None
-        first_record = None
         for record in records:
-            # Keep track of the first record in case we don't find a FULL record
-            if first_record is None:
-                first_record = record
-
-            if record["type"] == "FULL":
+            if path_matches_prefix(record["data"], target_path):
                 selected_record = record
                 break
 
         if not selected_record:
-            if first_record is None:
-                print(f"No records found in {file_path.name}")
-                continue
-            selected_record = first_record
+            print(f"No record found with path {target_path} in {file_path.name}")
+            continue
 
         print(
             f"\nSelected record: {selected_record['type']}, {selected_record['length']} bytes"
