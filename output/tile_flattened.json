@@ -36,12 +36,12 @@
   "orderDescending": true,
   "isHidden": false,
   "rolePermissionsSettings": {
+    "generalReadAccessFilters": [],
+    "generalWriteAccessFilters": [],
     "readAccessRestricted": false,
     "rolePermissions": null,
     "generalCanRead": false,
-    "generalCanWrite": false,
-    "generalReadAccessFilters": [],
-    "generalWriteAccessFilters": []
+    "generalCanWrite": false
   },
   "iconName": null,
   "showDetailIfSingle": false,

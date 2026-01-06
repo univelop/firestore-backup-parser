@@ -48,28 +48,47 @@ def parse_timestamp_from_int(timestamp_int) -> datetime:
         raise ValueError(f"Unable to parse timestamp from int: {timestamp_int}")
 
 
-def decode_bytes_from_json(bytes_value):
-    """Decode bytes from JSON representation (base64 or hex string).
+def set_or_merge_value(
+    result: dict, key: str, flattened_value, flags: int, context: str = ""
+):
+    """Set or merge a value into a result dictionary, handling array flags.
 
-    json_format.MessageToDict converts bytes to base64 strings.
+    Args:
+        result: The dictionary to update
+        key: The key to set
+        flattened_value: The value to set/merge
+        flags: The flags value (1 indicates array type)
+        context: Optional context string for error messages (e.g., "MapContainer")
+
+    Raises:
+        ValueError: If duplicate key found without flags=1, or inconsistent state
     """
-    import base64
+    # If flags=1, wrap in array (indicates array type)
+    if flags == 1:
+        flattened_value = [flattened_value]
 
-    if isinstance(bytes_value, str):
-        # Try base64 first (protobuf JSON format uses base64)
-        try:
-            return base64.b64decode(bytes_value)
-        except Exception:
-            # Try hex as fallback
-            try:
-                return bytes.fromhex(bytes_value)
-            except Exception:
-                # Try as UTF-8 string
-                return bytes_value.encode("utf-8")
-    elif isinstance(bytes_value, bytes):
-        return bytes_value
+    # Check for duplicate keys - error if no flags=1
+    if key in result:
+        if flags != 1:
+            context_msg = f" in {context}" if context else ""
+            raise ValueError(
+                f"Duplicate key '{key}'{context_msg} without flags=1. "
+                f"Keys must be unique unless flags=1 is set to indicate an array."
+            )
+        # If flags=1, extend the existing array
+        if not isinstance(result[key], list):
+            context_msg = f" in {context}" if context else ""
+            raise ValueError(
+                f"Key '{key}'{context_msg} already exists as non-array value, "
+                f"but duplicate entry has flags=1. Inconsistent state."
+            )
+        # Extend the array with the new value(s)
+        if isinstance(flattened_value, list):
+            result[key].extend(flattened_value)
+        else:
+            result[key].append(flattened_value)
     else:
-        raise ValueError(f"Unexpected bytes value type: {type(bytes_value)}")
+        result[key] = flattened_value
 
 
 def flatten_value(value_obj, kind: Optional[int] = None):
@@ -111,55 +130,37 @@ def flatten_value(value_obj, kind: Optional[int] = None):
             try:
                 map_container = firestore_export_pb2.MapContainer()
                 map_container.ParseFromString(value_obj.bytes_or_string_or_embedded)
-                map_json = json_format.MessageToDict(map_container)
-                # Flatten the entries in the map
+                # Flatten the entries in the map - work directly with protobuf objects
                 result = {}
                 # Check both field 14 and field 15 entries
-                entries = map_json.get("entry", []) + map_json.get("entry14", [])
+                entries = list(map_container.entry_14) + list(map_container.entry)
                 for entry in entries:
-                    key = entry.get("key", "")
+                    key = entry.key if entry.HasField("key") else ""
                     if key:
-                        entry_kind = entry.get("kind")
-                        entry_flags = entry.get("flags", 0)
+                        entry_kind = entry.kind if entry.HasField("kind") else None
+                        entry_flags = entry.flags if entry.HasField("flags") else 0
 
                         # Flatten the value
-                        if "value" in entry:
-                            flattened_value = flatten_value_from_dict(
-                                entry["value"], entry_kind
-                            )
+                        if entry.HasField("value"):
+                            flattened_value = flatten_value(entry.value, entry_kind)
                         elif entry_kind == 24:
                             # Empty array
                             flattened_value = []
                         else:
                             continue
 
-                        # If flags=1, wrap in array (indicates array type)
-                        if entry_flags == 1:
-                            flattened_value = [flattened_value]
-
-                        # Check for duplicate keys - error if no flags=1
-                        if key in result:
-                            if entry_flags != 1:
-                                raise ValueError(
-                                    f"Duplicate key '{key}' in MapContainer without flags=1. "
-                                    f"Keys must be unique unless flags=1 is set to indicate an array."
-                                )
-                            # If flags=1, extend the existing array
-                            if not isinstance(result[key], list):
-                                raise ValueError(
-                                    f"Key '{key}' in MapContainer already exists as non-array value, "
-                                    f"but duplicate entry has flags=1. Inconsistent state."
-                                )
-                            # Extend the array with the new value(s)
-                            if isinstance(flattened_value, list):
-                                result[key].extend(flattened_value)
-                            else:
-                                result[key].append(flattened_value)
-                        else:
-                            result[key] = flattened_value
+                        set_or_merge_value(
+                            result, key, flattened_value, entry_flags, "MapContainer"
+                        )
                 return result
-            except Exception as e:
-                raise ValueError(f"Failed to parse nested protobuf (kind=19): {e}")
+            except Exception:
+                # If that fails, try ExportRecord (nested document)
+                try:
+                    nested_record = firestore_export_pb2.ExportRecord()
+                    nested_record.ParseFromString(value_obj.bytes_or_string_or_embedded)
+                    return flatten_fields(nested_record.fields)
+                except Exception as e:
+                    raise ValueError(f"Failed to parse nested protobuf (kind=19): {e}")
         else:
             raise ValueError(
                 "Expected bytes_or_string_or_embedded for nested protobuf (kind=19)"
@@ -178,7 +179,7 @@ def flatten_value(value_obj, kind: Optional[int] = None):
             ]
         ):
             return []
-        # TODO: Handle non-empty arrays if needed
+
         # For now, if there's a value, we might need to parse it differently
         # But based on user's description, empty arrays are the main concern
         return []
@@ -208,167 +209,18 @@ def flatten_value(value_obj, kind: Optional[int] = None):
             return value_obj.bytes_or_string_or_embedded.hex()
 
     if value_obj.HasField("map_container"):
-        # Handle map container
-        map_json = json_format.MessageToDict(value_obj.map_container)
+        # Handle map container - work directly with protobuf objects
         result = {}
-        if "entry" in map_json:
-            for entry in map_json["entry"]:
-                key = entry.get("key", "")
-                if key and "value" in entry:
-                    entry_kind = entry.get("kind")
-                    result[key] = flatten_value_from_dict(entry["value"], entry_kind)
-        return result
-
-    return None
-
-
-def flatten_value_from_dict(value_dict: dict, kind: int = None):
-    """Flatten a value from a JSON dict (converted from protobuf).
-
-    This is a helper for when we already have JSON representation.
-
-    Raises:
-        ValueError: If kind is set to an unsupported value (not 7, 19, or None)
-    """
-    if kind == 7:
-        # Timestamp
-        # Timestamps are stored as intValue
-        if "intValue" in value_dict:
-            try:
-                dt = parse_timestamp_from_int(value_dict["intValue"])
-                # Return full ISO 8601 format with timezone (UTC)
-                if dt.tzinfo is None:
-                    # If no timezone info, assume UTC
-                    from datetime import timezone
-
-                    dt = dt.replace(tzinfo=timezone.utc)
-                return dt.isoformat()
-            except Exception as e:
-                raise ValueError(f"Failed to parse timestamp from int (kind=7): {e}")
-        else:
-            raise ValueError("Expected intValue for timestamp (kind=7)")
-
-    elif kind == 19:
-        # Nested protobuf
-        if "bytesOrStringOrEmbedded" in value_dict:
-            data = decode_bytes_from_json(value_dict["bytesOrStringOrEmbedded"])
-            # Try MapContainer first (for nested objects/maps with field 14 support)
-            try:
-                map_container = firestore_export_pb2.MapContainer()
-                map_container.ParseFromString(data)
-                map_json = json_format.MessageToDict(map_container)
-                result = {}
-                # Check both field 14 and field 15 entries
-                entries = map_json.get("entry", []) + map_json.get("entry14", [])
-                for entry in entries:
-                    key = entry.get("key", "")
-                    if key:
-                        entry_kind = entry.get("kind")
-                        entry_flags = entry.get("flags", 0)
-
-                        # Flatten the value
-                        if "value" in entry:
-                            flattened_value = flatten_value_from_dict(
-                                entry["value"], entry_kind
-                            )
-                        elif entry_kind == 24:
-                            # Empty array
-                            flattened_value = []
-                        else:
-                            continue
-
-                        # If flags=1, wrap in array (indicates array type)
-                        if entry_flags == 1:
-                            flattened_value = [flattened_value]
-
-                        # Check for duplicate keys - error if no flags=1
-                        if key in result:
-                            if entry_flags != 1:
-                                raise ValueError(
-                                    f"Duplicate key '{key}' in MapContainer without flags=1. "
-                                    f"Keys must be unique unless flags=1 is set to indicate an array."
-                                )
-                            # If flags=1, extend the existing array
-                            if not isinstance(result[key], list):
-                                raise ValueError(
-                                    f"Key '{key}' in MapContainer already exists as non-array value, "
-                                    f"but duplicate entry has flags=1. Inconsistent state."
-                                )
-                            # Extend the array with the new value(s)
-                            if isinstance(flattened_value, list):
-                                result[key].extend(flattened_value)
-                            else:
-                                result[key].append(flattened_value)
-                        else:
-                            result[key] = flattened_value
-                return result
-            except Exception:
-                # If that fails, try ExportRecord (nested document)
-                try:
-                    nested_record = firestore_export_pb2.ExportRecord()
-                    nested_record.ParseFromString(data)
-                    nested_json = json_format.MessageToDict(nested_record)
-                    return flatten_fields(nested_json.get("fields", []))
-                except Exception as e:
-                    raise ValueError(f"Failed to parse nested protobuf (kind=19): {e}")
-        raise ValueError(
-            "Expected bytesOrStringOrEmbedded for nested protobuf (kind=19)"
-        )
-
-    elif kind == 24:
-        # Array type - when value is empty, it's an empty array
-        # Check if value_dict is empty (no value fields present)
-        if not any(
-            [
-                "intValue" in value_dict,
-                "boolValue" in value_dict,
-                "bytesOrStringOrEmbedded" in value_dict,
-                "doubleValue" in value_dict,
-                "mapContainer" in value_dict,
-            ]
-        ):
-            return []
-        # TODO: Handle non-empty arrays if needed
-        # For now, if there's a value, we might need to parse it differently
-        # But based on user's description, empty arrays are the main concern
-        return []
-
-    elif kind is not None:
-        # Unknown kind - throw error as requested
-        raise ValueError(
-            f"Unsupported kind value: {kind}. Only kind=7 (timestamp), kind=19 (nested protobuf), and kind=24 (array) are currently supported."
-        )
-
-    # Handle other types (when kind is None, infer from value)
-    if "intValue" in value_dict:
-        return value_dict["intValue"]
-
-    if "boolValue" in value_dict:
-        return value_dict["boolValue"]
-
-    if "doubleValue" in value_dict:
-        return value_dict["doubleValue"]
-
-    if "bytesOrStringOrEmbedded" in value_dict:
-        try:
-            data = decode_bytes_from_json(value_dict["bytesOrStringOrEmbedded"])
-            return data.decode("utf-8")
-        except (UnicodeDecodeError, ValueError):
-            # If not valid UTF-8, return the original value
-            return value_dict["bytesOrStringOrEmbedded"]
-
-    if "mapContainer" in value_dict:
-        result = {}
-        map_container = value_dict["mapContainer"]
+        map_container = value_obj.map_container
         # Check both field 14 and field 15 entries
-        entries = map_container.get("entry", []) + map_container.get("entry14", [])
+        entries = list(map_container.entry_14) + list(map_container.entry)
         for entry in entries:
-            key = entry.get("key", "")
+            key = entry.key if entry.HasField("key") else ""
             if key:
-                entry_kind = entry.get("kind")
+                entry_kind = entry.kind if entry.HasField("kind") else None
                 # Handle empty values (for arrays with kind=24)
-                if "value" in entry:
-                    result[key] = flatten_value_from_dict(entry["value"], entry_kind)
+                if entry.HasField("value"):
+                    result[key] = flatten_value(entry.value, entry_kind)
                 elif entry_kind == 24:
                     # Empty array
                     result[key] = []
@@ -381,7 +233,7 @@ def flatten_fields(fields):
     """Flatten a list of FieldEntry objects into a flat dictionary.
 
     Args:
-        fields: List of FieldEntry protobuf messages or JSON dicts
+        fields: List of FieldEntry protobuf messages
 
     Returns:
         Flat dictionary with field keys as top-level keys.
@@ -393,92 +245,22 @@ def flatten_fields(fields):
     result = {}
 
     for field in fields:
-        # Handle both protobuf objects and JSON dicts
-        if hasattr(field, "key"):  # Protobuf object
-            key = field.key
-            kind = field.kind if field.HasField("kind") else None
-            flags = field.flags if field.HasField("flags") else 0
-            value_obj = field.value
+        key = field.key
+        kind = field.kind if field.HasField("kind") else None
+        flags = field.flags if field.HasField("flags") else 0
+        value_obj = field.value
 
-            if key:
-                try:
-                    flattened_value = flatten_value(value_obj, kind)
-                    # If flags=1, wrap in array (indicates array type)
-                    if flags == 1:
-                        flattened_value = [flattened_value]
-
-                    # Check for duplicate keys - error if no flags=1
-                    if key in result:
-                        if flags != 1:
-                            raise ValueError(
-                                f"Duplicate key '{key}' found without flags=1. "
-                                f"Keys must be unique unless flags=1 is set to indicate an array."
-                            )
-                        # If flags=1, extend the existing array
-                        if not isinstance(result[key], list):
-                            raise ValueError(
-                                f"Key '{key}' already exists as non-array value, "
-                                f"but duplicate entry has flags=1. Inconsistent state."
-                            )
-                        # Extend the array with the new value(s)
-                        if isinstance(flattened_value, list):
-                            result[key].extend(flattened_value)
-                        else:
-                            result[key].append(flattened_value)
-                    else:
-                        result[key] = flattened_value
-                except ValueError as e:
-                    if kind is not None:
-                        raise ValueError(
-                            f"Error processing field '{key}' (kind={kind}): {e}"
-                        )
-                    else:
-                        raise ValueError(f"Error processing field '{key}': {e}")
-
-        else:  # JSON dict
-            key = field.get("key", "")
-            kind = field.get("kind")
-            flags = field.get("flags", 0)
-            value = field.get("value", {})
-
-            if key:
-                try:
-                    flattened_value = flatten_value_from_dict(value, kind)
-                    # If flags=1, wrap in array (indicates array type)
-                    if flags == 1:
-                        flattened_value = [flattened_value]
-
-                    # Check for duplicate keys - error if no flags=1
-                    if key in result:
-                        if flags != 1:
-                            raise ValueError(
-                                f"Duplicate key '{key}' found without flags=1. "
-                                f"Keys must be unique unless flags=1 is set to indicate an array."
-                            )
-                        # If flags=1, extend the existing array
-                        if not isinstance(result[key], list):
-                            raise ValueError(
-                                f"Key '{key}' already exists as non-array value, "
-                                f"but duplicate entry has flags=1. Inconsistent state."
-                            )
-                        # Extend the array with the new value(s)
-                        if isinstance(flattened_value, list):
-                            result[key].extend(flattened_value)
-                        else:
-                            result[key].append(flattened_value)
-                    else:
-                        result[key] = flattened_value
-                except ValueError as e:
-                    if kind is not None:
-                        raise ValueError(
-                            f"Error processing field '{key}' (kind={kind}): {e}"
-                        )
-                    else:
-                        raise ValueError(f"Error processing field '{key}': {e}")
-            elif not key and "value" in field:
-                # Handle case where key might be missing but value exists
-                # This shouldn't happen normally, but handle gracefully
-                pass
+        if key:
+            try:
+                flattened_value = flatten_value(value_obj, kind)
+                set_or_merge_value(result, key, flattened_value, flags)
+            except ValueError as e:
+                if kind is not None:
+                    raise ValueError(
+                        f"Error processing field '{key}' (kind={kind}): {e}"
+                    )
+                else:
+                    raise ValueError(f"Error processing field '{key}': {e}")
 
     return result
 
