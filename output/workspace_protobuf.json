@@ -1,0 +1,297 @@
+{
+  "docKey": {
+    "databaseId": "e~frodo-2020",
+    "path": {
+      "segment": [
+        {
+          "collectionId": "workspaces",
+          "documentId": "00Cpc9hROfVCDstwK6F0"
+        }
+      ]
+    }
+  },
+  "fields": [
+    {
+      "key": "id",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "MDBDcGM5aFJPZlZDRHN0d0s2RjA="
+      }
+    },
+    {
+      "kind": 7,
+      "key": "createdAt",
+      "flags": 0,
+      "value": {
+        "intValue": "1743711456957000"
+      }
+    },
+    {
+      "key": "createdBy",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "ckc4M1QxV2xkclFoM0lUNTBYUVB0dzd1dzlqMg=="
+      }
+    },
+    {
+      "key": "userId",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "key": "envId",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "key": "chatGptOrganizationId",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "kind": 19,
+      "key": "tilesOrderInFolder",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "userTilesOrder",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "userHiddenTiles",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "emailSettings",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAggEA"
+      }
+    },
+    {
+      "key": "serviceAccountKey",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "aWZvdXB4ZzRlMWl4OXZxYjUxOXM="
+      }
+    },
+    {
+      "key": "voiceFormEnabled",
+      "flags": 0,
+      "value": {
+        "boolValue": false
+      }
+    },
+    {
+      "key": "bigqueryEnabled",
+      "flags": 0,
+      "value": {
+        "boolValue": false
+      }
+    },
+    {
+      "key": "bigquerySetupRunning",
+      "flags": 0,
+      "value": {
+        "boolValue": false
+      }
+    },
+    {
+      "key": "bigqueryServiceAccountEmail",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "key": "bigqueryServiceAccountKey",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "key": "timezone",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "RXVyb3BlL0Jlcmxpbg=="
+      }
+    },
+    {
+      "key": "draft",
+      "flags": 0,
+      "value": {
+        "boolValue": false
+      }
+    },
+    {
+      "key": "locked",
+      "flags": 0,
+      "value": {
+        "boolValue": false
+      }
+    },
+    {
+      "key": "stripeActivation",
+      "flags": 0,
+      "value": {
+        "boolValue": false
+      }
+    },
+    {
+      "key": "billingAccountId",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "key": "stripeLicenses",
+      "flags": 0,
+      "value": {}
+    },
+    {
+      "key": "solutionsEnabled",
+      "flags": 0,
+      "value": {
+        "boolValue": true
+      }
+    },
+    {
+      "key": "chatGptEnabled",
+      "flags": 0,
+      "value": {
+        "boolValue": true
+      }
+    },
+    {
+      "key": "chatGptKey",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "c2stdW5pdmVsb3Atc2VydmljZS1hY2NvdW50LTA3MjQtdjRlemlCSDQzTVFNM3RLZjg3TFpUM0JsYmtGSkF0N051U014MkZEUVdzSUJWdXQ3"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "roles",
+      "flags": 1,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAehIaAmlkIAAqChoIcGZ1MWhvcmt6DxoJY3JlYXRlZEF0IAAqAHoPGgljcmVhdGVkQnkgACoAehAaCm1vZGlmaWVkQXQgACoAehAaCm1vZGlmaWVkQnkgACoAegwaBnVzZXJJZCAAKgB6CxoFZW52SWQgACoAehgaBG5hbWUgACoOGgxUZWFtbWl0Z2xpZWR6GhoLdXNlckxpY2Vuc2UgACoJGgdwcm9Vc2VyehEaCWlzRGVmYXVsdCAAKgIQAXoaGhJjYW5DcmVhdGVXb3Jrc3BhY2UgACoCEAF61QYIExoGcmlnaHRzIAAqxgYawwZqBGoAcgB6mgMIExoUQ1NOejhwTFFSMGNjcFhwZHZsc3UgACr9Ahr6AmoEagByAHISCBgaCnJlYWRGaWx0ZXIgACoAchQIGBoMbW9kaWZ5RmlsdGVyIAAqAHIUCBgaDGRlbGV0ZUZpbHRlciAAKgByFAgYGgx1bmxvY2tGaWx0ZXIgACoAehIaAmlkIAAqChoIbTgzbWNhaXp6EBoEcmVhZCAAKgYaBG5vbmV6FRoPcmVhZFBlcm1pc3Npb25zIAAqAHoSGgZtb2RpZnkgACoGGgRub25lehcaEW1vZGlmeVBlcm1pc3Npb25zIAAqAHoSGgZkZWxldGUgACoGGgRub25lehcaEWRlbGV0ZVBlcm1pc3Npb25zIAAqAHoSGgZ1bmxvY2sgACoGGgRub25lehcaEXVubG9ja1Blcm1pc3Npb25zIAAqAHoOGgZjcmVhdGUgACoCEAB6DhoGaW1wb3J0IAAqAhAAeg4aBmV4cG9ydCAAKgIQAXoSGgplZGl0QXNGb3JtIAAqAhAAehEaCWR1bW15TW9kZSAAKgIQAIIBAHqaAwgTGhQwbmJydnh2aEV4N2FzM1pyNDEwRSAAKv0CGvoCagRqAHIAchIIGBoKcmVhZEZpbHRlciAAKgByFAgYGgxtb2RpZnlGaWx0ZXIgACoAchQIGBoMZGVsZXRlRmlsdGVyIAAqAHIUCBgaDHVubG9ja0ZpbHRlciAAKgB6EhoCaWQgACoKGgg2MGE5bmt2bHoQGgRyZWFkIAAqBhoEbm9uZXoVGg9yZWFkUGVybWlzc2lvbnMgACoAehIaBm1vZGlmeSAAKgYaBG5vbmV6FxoRbW9kaWZ5UGVybWlzc2lvbnMgACoAehIaBmRlbGV0ZSAAKgYaBG5vbmV6FxoRZGVsZXRlUGVybWlzc2lvbnMgACoAehIaBnVubG9jayAAKgYaBG5vbmV6FxoRdW5sb2NrUGVybWlzc2lvbnMgACoAeg4aBmNyZWF0ZSAAKgIQAHoOGgZpbXBvcnQgACoCEAB6DhoGZXhwb3J0IAAqAhABehIaCmVkaXRBc0Zvcm0gACoCEAB6ERoJZHVtbXlNb2RlIAAqAhAAggEAggEAeiYaCnRlbXBsYXRlSWQgACoWGhR0ZWFtTWVtYmVyVGVtcGxhdGVJZHoaGg53b3JrZmxvd1JpZ2h0cyAAKgYaBHJlYWSCAQA="
+      }
+    },
+    {
+      "key": "tilesOrder",
+      "flags": 1,
+      "value": {
+        "bytesOrStringOrEmbedded": "VUFMSWdUWTJyWnQyYkRYTzRCSlc="
+      }
+    },
+    {
+      "key": "tilesOrder",
+      "flags": 1,
+      "value": {
+        "bytesOrStringOrEmbedded": "eE54UWZadVB1WjZRMWRWQk1kaE0="
+      }
+    },
+    {
+      "key": "modifiedBy",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "SWtBbTdQWU1vZVYwQUlCV21NOVhxWUloZzdEMw=="
+      }
+    },
+    {
+      "kind": 7,
+      "key": "modifiedAt",
+      "flags": 0,
+      "value": {
+        "intValue": "1750401991890000"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "labelMl",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAehYaAmRlIAAqDhoMQ2hhbGxlbmdlICM0ggEA"
+      }
+    },
+    {
+      "key": "name",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "Q2hhbGxlbmdlICM0"
+      }
+    },
+    {
+      "key": "type",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "cHJvZA=="
+      }
+    },
+    {
+      "kind": 19,
+      "key": "installedSolutions",
+      "flags": 1,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeiYaCnNvbHV0aW9uSWQgACoWGhRhd0lTQVdPaFZHemMySzM4UEdJSXorGg9zb2x1dGlvbkJ1aWxkSWQgACoWGhRpM2RXa0pqRnVJREVtUG9laEFEQ3oSGgd2ZXJzaW9uIAAqBRoDMS4wehQaBHR5cGUgACoKGghzb2x1dGlvbnoYGhBpc093bmVyV29ya3NwYWNlIAAqAhAAggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "activeUserRoles",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeikaHHJHODNUMVdsZHJRaDNJVDUwWFFQdHc3dXc5ajIgACoHGgVvd25lcnopGhxJa0FtN1BZTW9lVjBBSUJXbU05WHFZSWhnN0QzIAAqBxoFYWRtaW56KRocMXlRYmp3bjJqSE1mTEtSUGx6OWZyUUpXMzJiMiAAKgcaBWFkbWluggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "userTeams",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeisaHElrQW03UFlNb2VWMEFJQldtTTlYcVlJaGc3RDMgACoJGgdOT19URUFNeisaHDF5UWJqd24yakhNZkxLUlBsejlmclFKVzMyYjIgACoJGgdOT19URUFNggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "enabledUserTeams",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeisaHElrQW03UFlNb2VWMEFJQldtTTlYcVlJaGc3RDMgASoJGgdOT19URUFNeisaHDF5UWJqd24yakhNZkxLUlBsejlmclFKVzMyYjIgASoJGgdOT19URUFNggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "userIds",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeiQaHHJHODNUMVdsZHJRaDNJVDUwWFFQdHc3dXc5ajIgACoCEAF6JBocSWtBbTdQWU1vZVYwQUlCV21NOVhxWUloZzdEMyAAKgIQAXokGhwxeVFianduMmpITWZMS1JQbHo5ZnJRSlczMmIyIAAqAhABggEA"
+      }
+    },
+    {
+      "kind": 19,
+      "key": "userLicenses",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeiwaHHJHODNUMVdsZHJRaDNJVDUwWFFQdHc3dXc5ajIgACoKGgh0ZXN0VXNlcnotGhxJa0FtN1BZTW9lVjBBSUJXbU05WHFZSWhnN0QzIAAqCxoJYWRtaW5Vc2Vyei0aHDF5UWJqd24yakhNZkxLUlBsejlmclFKVzMyYjIgACoLGglhZG1pblVzZXKCAQA="
+      }
+    },
+    {
+      "kind": 19,
+      "key": "enabledUserRoles",
+      "flags": 0,
+      "value": {
+        "bytesOrStringOrEmbedded": "agRqAHIAeikaHHJHODNUMVdsZHJRaDNJVDUwWFFQdHc3dXc5ajIgASoHGgVvd25lcnopGhxyRzgzVDFXbGRyUWgzSVQ1MFhRUHR3N3V3OWoyIAEqBxoFYWRtaW56LBocckc4M1QxV2xkclFoM0lUNTBYUVB0dzd1dzlqMiABKgoaCHBmdTFob3JreikaHElrQW03UFlNb2VWMEFJQldtTTlYcVlJaGc3RDMgASoHGgVhZG1pbnosGhxJa0FtN1BZTW9lVjBBSUJXbU05WHFZSWhnN0QzIAEqChoIcGZ1MWhvcmt6KRocMXlRYmp3bjJqSE1mTEtSUGx6OWZyUUpXMzJiMiABKgcaBWFkbWlueiwaHDF5UWJqd24yakhNZkxLUlBsejlmclFKVzMyYjIgASoKGghwZnUxaG9ya4IBAA=="
+      }
+    }
+  ],
+  "trailingKey": {}
+}

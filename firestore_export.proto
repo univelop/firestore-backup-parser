@@ -1,0 +1,114 @@
+syntax = "proto2";
+
+package firestore.export.re;
+
+// This top-level message matches your "root:" tree shape:
+// - field 13: a key / path-ish message (database id + path segments)
+// - field 15: repeated field entries (your "specId", "createdAt", "brickValues", ...)
+// - field 16: another key / path-ish message (often present at end)
+message ExportRecord {
+  optional DocumentKey doc_key = 13;
+  repeated FieldEntry fields = 15;
+  optional DocumentKey trailing_key = 16;
+}
+
+// Matches:
+// 13 <chunk> = message:
+//   13 <chunk> = "e~frodo-2020"
+//   14 <chunk> = message:
+//     1 <message> = group (end 1) message: 2 "workspaces" 4 "dM4l..."
+//     1 <message> = group (end 1) message: 2 "recordSpecs" 4 "Tsbp..."
+//     1 <message> = group (end 1) message: 2 "records" 4 "u1by..."
+message DocumentKey {
+  // In your sample this is "e~frodo-2020"
+  optional string database_id = 13;
+
+  optional Path path = 14;
+}
+
+// One "field entry" corresponds to each of those repeated "15 <chunk> = message:" blocks.
+// Example:
+// 15 <chunk> = message:
+//   1 <varint> = 7          // sometimes present (7, 19, ...)
+//   3 <chunk> = "createdAt" // sometimes a string, sometimes shown as "message:"
+//   4 <varint> = 0
+//   5 <chunk> = message:    // the actual value
+message FieldEntry {
+  // Observed values: 7, 19, or absent. Likely a kind / flags / field-type group.
+  optional uint32 kind = 1;
+
+  // IMPORTANT:
+  // Your inspector shows field #3 as sometimes a printable string and sometimes a nested message.
+  // That means on the wire it's length-delimited and the producer/consumer decides how to interpret it.
+  // Modeling it as bytes is the only schema-safe choice.
+  optional string key = 3;
+
+  // Observed frequently as 0
+  optional uint32 flags = 4;
+
+  // The actual value payload
+  optional Value value = 5;
+
+  // You had one entry where field 3 was "message:" and contained "12 <32bit> = 0x6449766E".
+  // We keep that here so the decode doesn't drop it.
+  optional fixed32 unknown_fixed32_12 = 12;
+}
+
+// Value observed patterns in your dump:
+// - integers are in field #1 (varint)
+// - booleans are in field #2 (varint 0/1)
+// - strings are often in field #3 (length-delimited)
+// - doubles/floats are in field #4 (64-bit fixed)
+// - BUT field #3 can also contain an embedded "map/struct container" (also length-delimited)
+// So we store the ambiguous one as bytes and provide a separate message for the container shape.
+message Value {
+  optional int64 int_value = 1;
+  optional bool   bool_value = 2;
+
+  // Ambiguous: can be UTF-8 string OR embedded message bytes (map/struct container).
+  optional bytes  bytes_or_string_or_embedded = 3;
+
+  // Double/float values (64-bit fixed)
+  optional double double_value = 4;
+
+  // This sometimes appears as an explicit nested message in dumps of similar formats.
+  // In YOUR specific snippet, the map container seems to be stored inside field #3 as bytes,
+  // but we include this to allow both styles without breaking decode.
+  optional MapContainer map_container = 5;
+}
+
+// This models the inner shape you see under brickValues:
+//
+// 5 <chunk> = message:
+//   3 <chunk> = message:
+//     13 <chunk> = message(13 empty, 14 empty)
+//     15 <chunk> = message: 3 "0i06e3em" 4 0 5 message: 3 "Piotr ..."
+//     15 <chunk> = message: 3 "pl06l84c" 4 0 5 message: 3 "00221"
+//     16 <chunk> = empty chunk
+//
+// NOTE: In your sample, this container sits inside Value field #3 as bytes.
+// If you want to parse it, you parse Value.bytes_or_string_or_embedded as MapContainer.
+message MapContainer {
+  // Observed: 13 <chunk> = message(13 empty, 14 empty)
+  optional MapHeader header = 13;
+
+  // Observed: repeated entries look *exactly like* FieldEntry (key/flags/value)
+  // Field 14 also contains FieldEntry objects in some cases (e.g., arrays with kind=24)
+  repeated FieldEntry entry_14 = 14;
+  repeated FieldEntry entry = 15;
+
+  // Observed: 16 <chunk> = empty chunk
+  optional bytes terminator = 16;
+}
+
+message MapHeader {
+  optional bytes unknown_13 = 13;
+  optional bytes unknown_14 = 14;
+}
+
+message Path {
+  repeated group Segment = 1 {
+    optional string collection_id = 2;
+    optional string document_id   = 4;
+  }
+}
