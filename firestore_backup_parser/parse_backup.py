@@ -23,12 +23,12 @@ from tqdm import tqdm  # type: ignore
 try:
     # Try absolute imports (when installed as package)
     from firestore_backup_parser.leveldb_parser import parse_leveldb_log
-    from firestore_backup_parser.path_extractor import path_matches_prefix
+    from firestore_backup_parser.path_extractor import path_matches_prefix, extract_path
     from firestore_backup_parser.flatten_logic import process_record  # type: ignore
 except ImportError:
     # Fall back to relative imports (when run as script)
     from leveldb_parser import parse_leveldb_log
-    from path_extractor import path_matches_prefix
+    from path_extractor import path_matches_prefix, extract_path
     from flatten_logic import process_record  # type: ignore
 
 
@@ -58,6 +58,13 @@ def find_leveldb_log_files(backup_folder: Path) -> List[Path]:
                 log_files.append(file_path)
 
     return sorted(log_files)
+
+
+def is_all_kinds_only(log_files: List[Path]) -> bool:
+    """Return True if backup has only all_kinds folder (no per-kind kind_* folders)."""
+    has_all_kinds = any("all_kinds" in str(p) for p in log_files)
+    has_kind_folders = any(re.search(r"kind_[^/]+", str(p)) for p in log_files)
+    return has_all_kinds and not has_kind_folders
 
 
 def extract_kind_from_file_path(file_path: Path) -> str:
@@ -96,6 +103,10 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
 
     print(f"Found {len(log_files)} potential LevelDB log file(s)")
 
+    all_kinds_mode = is_all_kinds_only(log_files)
+    if all_kinds_mode:
+        print("The inefficient all_kinds mode is active (no per-kind folders); crawling through all data.")
+
     # Create output directory
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -112,8 +123,8 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
             # Extract kind from file path
             kind = extract_kind_from_file_path(log_file)
 
-            if kind == "unknown":
-                # Skip files where we can't determine the kind
+            if kind == "unknown" and not all_kinds_mode:
+                # Skip files where we can't determine the kind (unless in all_kinds mode)
                 print(
                     f"Skipping file (unknown kind): {log_file.relative_to(backup_folder)}"
                 )
@@ -138,22 +149,29 @@ def process_backup(backup_folder: Path, path_prefix: str, output_dir: Path):
 
                     matching_records += 1
 
+                    # In all_kinds mode, derive kind from document path (first segment)
+                    if all_kinds_mode and kind == "unknown":
+                        doc_path = extract_path(record_data)
+                        output_kind = doc_path.split("/")[0] if doc_path else "unknown"
+                    else:
+                        output_kind = kind
+
                     # Process the record to get flattened JSON
                     try:
                         _, flattened_json = process_record(record_data)
 
                         # Open file for this kind if not already open
-                        if kind not in open_files:
-                            output_file = output_dir / f"{kind}.jsonl"
-                            open_files[kind] = open(output_file, "w", encoding="utf-8")
-                            record_counts[kind] = 0
+                        if output_kind not in open_files:
+                            output_file = output_dir / f"{output_kind}.jsonl"
+                            open_files[output_kind] = open(output_file, "w", encoding="utf-8")
+                            record_counts[output_kind] = 0
 
                         # Write immediately to JSONL file
                         json_line = json.dumps(
                             flattened_json, ensure_ascii=False, default=str
                         )
-                        open_files[kind].write(json_line + "\n")
-                        record_counts[kind] += 1
+                        open_files[output_kind].write(json_line + "\n")
+                        record_counts[output_kind] += 1
 
                     except Exception as e:
                         # Skip records that fail to process
